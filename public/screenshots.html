@@ -204,6 +204,8 @@
     let currentOffset = 0;
     let totalScreenshots = 0;
     let adminToken = '';
+    // Cache screenshot metadata by id for modal use
+    const screenshotCache = new Map();
 
     async function loadScreenshots() {
       const userId = document.getElementById('userFilter').value.trim();
@@ -227,7 +229,9 @@
           return;
         }
 
-        grid.innerHTML = data.screenshots.map(s => `
+        grid.innerHTML = data.screenshots.map(s => {
+          screenshotCache.set(s.id, s);
+          return `
           <div class="screenshot-card" id="card-${s.id}">
             <img
               class="screenshot-thumb"
@@ -248,7 +252,8 @@
               </div>
             </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
 
         updatePagination();
       } catch (err) {
@@ -284,12 +289,12 @@
       modal.classList.add('active');
 
       try {
-        const params = new URLSearchParams({ limit: 1, offset: 0 });
-        // Fetch metadata from the list endpoint isn't ideal; we stored it per card — read from DOM
-        const card = document.getElementById(`card-${id}`);
-        const userId = card ? card.querySelector('.user-id').textContent : '';
-        const label = card ? (card.querySelector('.label')?.textContent || '') : '';
-        const timestamp = card ? card.querySelector('.timestamp').textContent : '';
+        const s = screenshotCache.get(id);
+        const userId = s ? s.user_id : '';
+        const label = s ? (s.label || '') : '';
+        const timestamp = s ? s.created_at : '';
+        const contentType = s ? s.content_type : 'image/png';
+        const ext = contentType === 'image/jpeg' ? 'jpg' : contentType === 'image/webp' ? 'webp' : 'png';
 
         const imgSrc = `/admin/screenshots/${id}/image?token=${encodeURIComponent(adminToken)}`;
 
@@ -316,11 +321,11 @@
             </div>` : ''}
             <div class="field">
               <label>Captured At</label>
-              <span>${escapeHtml(timestamp)}</span>
+              <span>${escapeHtml(formatDateTime(timestamp))}</span>
             </div>
           </div>
           <div class="screenshot-modal-actions">
-            <a class="btn btn-sm badge-blue" href="${imgSrc}" download="screenshot-${id}.png">⬇️ Download</a>
+            <a class="btn btn-sm badge-blue" href="${imgSrc}" download="screenshot-${id}.${ext}">⬇️ Download</a>
             <button class="btn btn-sm btn-danger" onclick="deleteScreenshot(${id}, null, true)">🗑️ Delete</button>
           </div>
         `;

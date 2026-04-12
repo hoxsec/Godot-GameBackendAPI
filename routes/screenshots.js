@@ -4,7 +4,7 @@ import { db } from '../utils/database.js';
 
 const router = express.Router();
 
-// 5 MB limit for base64-encoded image data
+// 5 MB limit for base64-encoded image data (~3.75 MB decoded)
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 // POST /v1/screenshots - Upload a screenshot

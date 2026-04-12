@@ -456,6 +456,7 @@ router.delete('/screenshots/:id', authenticateAdmin, (req, res) => {
     console.log(`🗑️ Screenshot #${id} deleted by admin ${req.adminUsername}`);
     res.json({ ok: true });
   } catch (error) {
+    console.error('Screenshot delete error:', error);
     res.status(500).json({ error: { code: 'server_error', message: 'Failed to delete screenshot' } });
   }
 });
