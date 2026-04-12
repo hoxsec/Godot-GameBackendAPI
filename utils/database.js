@@ -115,6 +115,25 @@ function initializeDatabaseSchema() {
     );
   `);
 
+  // Screenshots table
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS screenshots (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL,
+      label TEXT,
+      image_data TEXT NOT NULL,
+      content_type TEXT NOT NULL DEFAULT 'image/png',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+  `);
+
+  // Indexes for screenshots
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_screenshots_user_id ON screenshots(user_id);
+    CREATE INDEX IF NOT EXISTS idx_screenshots_created_at ON screenshots(created_at DESC);
+  `);
+
   // Create default admin user if none exists
   const adminExists = db.prepare('SELECT COUNT(*) as count FROM admin_users').get();
   if (adminExists.count === 0) {

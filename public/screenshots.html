@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Screenshots - GameBackend Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/modal.css">
+  <style>
+    .screenshot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+      padding: 16px;
+    }
+
+    .screenshot-card {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+
+    .screenshot-card:hover {
+      border-color: var(--accent-blue);
+      transform: translateY(-2px);
+    }
+
+    .screenshot-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+      background: var(--bg-secondary);
+    }
+
+    .screenshot-thumb-placeholder {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-secondary);
+      color: var(--text-muted);
+      font-size: 32px;
+    }
+
+    .screenshot-meta {
+      padding: 10px 12px;
+    }
+
+    .screenshot-meta .user-id {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--accent-blue);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .screenshot-meta .label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .screenshot-meta .timestamp {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .screenshot-meta .actions {
+      margin-top: 8px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .filter-bar input {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    /* Modal image */
+    .screenshot-modal-img {
+      width: 100%;
+      max-height: 70vh;
+      object-fit: contain;
+      border-radius: 6px;
+      background: var(--bg-secondary);
+      display: block;
+    }
+
+    .screenshot-modal-meta {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .screenshot-modal-meta .field {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .screenshot-modal-meta .field label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .screenshot-modal-meta .field span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: var(--text-primary);
+      word-break: break-all;
+    }
+
+    .screenshot-modal-actions {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 16px;
+    }
+  </style>
+</head>
+<body>
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main-content">
+    <div class="header">
+      <h1>Screenshots</h1>
+      <div class="header-actions">
+        <div class="user-badge">
+          <span>Logged in as</span>
+          <strong id="adminName">admin</strong>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3>Player Screenshots</h3>
+        <div class="filter-bar">
+          <input type="text" class="search-input" id="userFilter" placeholder="Filter by User ID..." style="width:260px;">
+          <button class="btn btn-sm badge-blue" onclick="loadScreenshots()">Refresh</button>
+        </div>
+      </div>
+      <div class="card-body" style="padding: 0;">
+        <div id="screenshotGrid" class="screenshot-grid">
+          <div class="empty-state" style="grid-column: 1/-1; padding: 48px;">Loading...</div>
+        </div>
+        <div class="pagination" id="pagination" style="display:none;">
+          <button class="btn btn-sm badge-blue" id="prevBtn" onclick="changePage(-1)">← Prev</button>
+          <span id="pageInfo" style="color: var(--text-secondary); font-size: 13px;"></span>
+          <button class="btn btn-sm badge-blue" id="nextBtn" onclick="changePage(1)">Next →</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Screenshot Detail Modal -->
+  <div class="modal-overlay" id="screenshotModal">
+    <div class="modal" style="max-width: 900px;">
+      <div class="modal-header">
+        <h2>📸 Screenshot</h2>
+        <button class="modal-close" onclick="closeModal()">×</button>
+      </div>
+      <div class="modal-body" id="screenshotModalBody"></div>
+    </div>
+  </div>
+
+  <script src="/js/admin-core.js"></script>
+  <script>
+    const PAGE_SIZE = 24;
+    let currentOffset = 0;
+    let totalScreenshots = 0;
+    let adminToken = '';
+
+    async function loadScreenshots() {
+      const userId = document.getElementById('userFilter').value.trim();
+      const grid = document.getElementById('screenshotGrid');
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1; padding:48px;">Loading...</div>';
+
+      try {
+        const params = new URLSearchParams({ limit: PAGE_SIZE, offset: currentOffset });
+        if (userId) params.set('user_id', userId);
+
+        const data = await api(`/admin/screenshots?${params}`);
+        totalScreenshots = data.total;
+
+        if (!data.screenshots.length) {
+          grid.innerHTML = `
+            <div class="empty-state" style="grid-column:1/-1; padding:48px;">
+              <div class="empty-state-icon">📭</div>
+              <p>No screenshots found</p>
+            </div>`;
+          updatePagination();
+          return;
+        }
+
+        grid.innerHTML = data.screenshots.map(s => `
+          <div class="screenshot-card" id="card-${s.id}">
+            <img
+              class="screenshot-thumb"
+              src="/admin/screenshots/${s.id}/image?token=${encodeURIComponent(adminToken)}"
+              alt="Screenshot ${s.id}"
+              loading="lazy"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+              onclick="openModal(${s.id})"
+            >
+            <div class="screenshot-thumb-placeholder" style="display:none;" onclick="openModal(${s.id})">🖼️</div>
+            <div class="screenshot-meta">
+              <div class="user-id" title="${escapeHtml(s.user_id)}">${escapeHtml(s.user_id)}</div>
+              ${s.label ? `<div class="label" title="${escapeHtml(s.label)}">${escapeHtml(s.label)}</div>` : ''}
+              <div class="timestamp">${formatDateTime(s.created_at)}</div>
+              <div class="actions">
+                <button class="btn btn-sm badge-blue" onclick="openModal(${s.id})">View</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteScreenshot(${s.id}, event)">Delete</button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        updatePagination();
+      } catch (err) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1; color:var(--accent-red); padding:48px;">Failed to load: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function updatePagination() {
+      const pag = document.getElementById('pagination');
+      const pages = Math.ceil(totalScreenshots / PAGE_SIZE);
+      const currentPage = Math.floor(currentOffset / PAGE_SIZE) + 1;
+
+      if (totalScreenshots <= PAGE_SIZE) {
+        pag.style.display = 'none';
+        return;
+      }
+
+      pag.style.display = 'flex';
+      document.getElementById('pageInfo').textContent = `Page ${currentPage} of ${pages} (${totalScreenshots} total)`;
+      document.getElementById('prevBtn').disabled = currentOffset === 0;
+      document.getElementById('nextBtn').disabled = currentOffset + PAGE_SIZE >= totalScreenshots;
+    }
+
+    function changePage(dir) {
+      currentOffset = Math.max(0, currentOffset + dir * PAGE_SIZE);
+      loadScreenshots();
+    }
+
+    async function openModal(id) {
+      const modal = document.getElementById('screenshotModal');
+      const body = document.getElementById('screenshotModalBody');
+      body.innerHTML = '<div class="empty-state">Loading...</div>';
+      modal.classList.add('active');
+
+      try {
+        const params = new URLSearchParams({ limit: 1, offset: 0 });
+        // Fetch metadata from the list endpoint isn't ideal; we stored it per card — read from DOM
+        const card = document.getElementById(`card-${id}`);
+        const userId = card ? card.querySelector('.user-id').textContent : '';
+        const label = card ? (card.querySelector('.label')?.textContent || '') : '';
+        const timestamp = card ? card.querySelector('.timestamp').textContent : '';
+
+        const imgSrc = `/admin/screenshots/${id}/image?token=${encodeURIComponent(adminToken)}`;
+
+        body.innerHTML = `
+          <img
+            class="screenshot-modal-img"
+            src="${imgSrc}"
+            alt="Screenshot ${id}"
+            onerror="this.outerHTML='<div class=\\'empty-state\\' style=\\'padding:48px;\\'>⚠️ Failed to load image</div>'"
+          >
+          <div class="screenshot-modal-meta">
+            <div class="field">
+              <label>Screenshot ID</label>
+              <span>${id}</span>
+            </div>
+            <div class="field">
+              <label>User ID</label>
+              <span>${escapeHtml(userId)}</span>
+            </div>
+            ${label ? `
+            <div class="field">
+              <label>Label</label>
+              <span>${escapeHtml(label)}</span>
+            </div>` : ''}
+            <div class="field">
+              <label>Captured At</label>
+              <span>${escapeHtml(timestamp)}</span>
+            </div>
+          </div>
+          <div class="screenshot-modal-actions">
+            <a class="btn btn-sm badge-blue" href="${imgSrc}" download="screenshot-${id}.png">⬇️ Download</a>
+            <button class="btn btn-sm btn-danger" onclick="deleteScreenshot(${id}, null, true)">🗑️ Delete</button>
+          </div>
+        `;
+      } catch (err) {
+        body.innerHTML = `<div class="empty-state" style="color:var(--accent-red);">Failed to load: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('screenshotModal').classList.remove('active');
+    }
+
+    async function deleteScreenshot(id, event, fromModal = false) {
+      if (event) event.stopPropagation();
+      if (!confirm('Delete this screenshot? This cannot be undone.')) return;
+
+      try {
+        await api(`/admin/screenshots/${id}`, { method: 'DELETE' });
+        if (fromModal) closeModal();
+        loadScreenshots();
+      } catch (err) {
+        alert('Failed to delete screenshot: ' + err.message);
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    document.getElementById('screenshotModal').addEventListener('click', (e) => {
+      if (e.target.id === 'screenshotModal') closeModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    let searchTimer;
+    document.getElementById('userFilter').addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      currentOffset = 0;
+      searchTimer = setTimeout(loadScreenshots, 400);
+    });
+
+    // Initialize
+    (async () => {
+      const admin = await initPage('screenshots');
+      if (!admin) return;
+
+      adminToken = localStorage.getItem('admin_token') || '';
+      document.getElementById('sidebar').innerHTML = getSidebarHTML('screenshots');
+      loadScreenshots();
+    })();
+  </script>
+</body>
+</html>

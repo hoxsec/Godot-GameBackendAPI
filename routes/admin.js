@@ -384,6 +384,82 @@ router.get('/rps', authenticateAdmin, (req, res) => {
   }
 });
 
+// GET /admin/screenshots - List screenshots (metadata only)
+router.get('/screenshots', authenticateAdmin, (req, res) => {
+  try {
+    const limit = Math.min(parseInt(req.query.limit) || 50, 200);
+    const offset = parseInt(req.query.offset) || 0;
+    const userId = req.query.user_id;
+
+    let query = 'SELECT id, user_id, label, content_type, created_at FROM screenshots';
+    const params = [];
+
+    if (userId) {
+      query += ' WHERE user_id = ?';
+      params.push(userId);
+    }
+
+    query += ' ORDER BY created_at DESC LIMIT ? OFFSET ?';
+    params.push(limit, offset);
+
+    const screenshots = db.prepare(query).all(...params);
+    const total = db.prepare(
+      userId ? 'SELECT COUNT(*) as count FROM screenshots WHERE user_id = ?' : 'SELECT COUNT(*) as count FROM screenshots'
+    ).get(...(userId ? [userId] : []));
+
+    res.json({ screenshots, total: total.count, limit, offset });
+  } catch (error) {
+    console.error('Screenshots list error:', error);
+    res.status(500).json({ error: { code: 'server_error', message: 'Failed to get screenshots' } });
+  }
+});
+
+// GET /admin/screenshots/:id/image - Serve screenshot image (token in query param for <img> src)
+router.get('/screenshots/:id/image', (req, res) => {
+  const token = req.query.token || (req.headers.authorization || '').replace('Bearer ', '');
+  const decoded = verifyAdminToken(token);
+
+  if (!decoded) {
+    return res.status(401).json({ error: { code: 'unauthorized', message: 'Invalid or missing admin token' } });
+  }
+
+  const { id } = req.params;
+
+  try {
+    const screenshot = db.prepare('SELECT image_data, content_type FROM screenshots WHERE id = ?').get(id);
+
+    if (!screenshot) {
+      return res.status(404).json({ error: { code: 'not_found', message: 'Screenshot not found' } });
+    }
+
+    const imageBuffer = Buffer.from(screenshot.image_data, 'base64');
+    res.setHeader('Content-Type', screenshot.content_type);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.send(imageBuffer);
+  } catch (error) {
+    console.error('Screenshot image error:', error);
+    res.status(500).json({ error: { code: 'server_error', message: 'Failed to get screenshot' } });
+  }
+});
+
+// DELETE /admin/screenshots/:id - Delete screenshot
+router.delete('/screenshots/:id', authenticateAdmin, (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const result = db.prepare('DELETE FROM screenshots WHERE id = ?').run(id);
+
+    if (result.changes === 0) {
+      return res.status(404).json({ error: { code: 'not_found', message: 'Screenshot not found' } });
+    }
+
+    console.log(`🗑️ Screenshot #${id} deleted by admin ${req.adminUsername}`);
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ error: { code: 'server_error', message: 'Failed to delete screenshot' } });
+  }
+});
+
 // GET /admin/endpoints - List all API endpoints
 router.get('/endpoints', authenticateAdmin, (req, res) => {
   const endpoints = [
@@ -485,6 +561,14 @@ router.get('/endpoints', authenticateAdmin, (req, res) => {
       auth: true, 
       description: 'Get user rank',
       response: { user_id: '...', score: 1000, rank: 1 }
+    },
+    {
+      method: 'POST',
+      path: '/v1/screenshots',
+      auth: true,
+      description: 'Upload player screenshot',
+      body: { image: 'base64 string', label: 'string (optional)', content_type: 'image/png (optional)' },
+      response: { ok: true, id: 1 }
     },
   ];
 

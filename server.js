@@ -9,6 +9,7 @@ import kvRoutes from './routes/kv.js';
 import leaderboardRoutes from './routes/leaderboards.js';
 import configRoutes from './routes/config.js';
 import adminRoutes from './routes/admin.js';
+import screenshotRoutes from './routes/screenshots.js';
 import { initializeDatabase } from './utils/database.js';
 import { requestLogger, startRpsBroadcast } from './utils/requestLogger.js';
 import { initWebSocket } from './utils/websocket.js';
@@ -58,7 +59,7 @@ app.use('/css', express.static(path.join(__dirname, 'public/css')));
 app.use('/js', express.static(path.join(__dirname, 'public/js')));
 
 // Admin page routes (without .html extension)
-const adminPages = ['login', 'dashboard', 'console', 'users', 'kv', 'leaderboards', 'endpoints'];
+const adminPages = ['login', 'dashboard', 'console', 'users', 'kv', 'leaderboards', 'endpoints', 'screenshots'];
 adminPages.forEach(page => {
   app.get(`/${page}`, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', `${page}.html`));
@@ -88,6 +89,7 @@ app.use('/v1/auth', authRoutes);
 app.use('/v1/kv', kvRoutes);
 app.use('/v1/leaderboards', leaderboardRoutes);
 app.use('/v1/config', configRoutes);
+app.use('/v1/screenshots', screenshotRoutes);
 
 // Health check
 app.get('/health', (req, res) => {
@@ -133,6 +135,7 @@ server.listen(PORT, () => {
   console.log('║   • /kv           - KV Store Viewer                        ║');
   console.log('║   • /leaderboards - Leaderboards                           ║');
   console.log('║   • /endpoints    - API Tester                             ║');
+  console.log('║   • /screenshots  - Player Screenshots                     ║');
   console.log('║                                                            ║');
   console.log('║   Default admin: admin / admin123                          ║');
   console.log('║                                                            ║');

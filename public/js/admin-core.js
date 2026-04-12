@@ -147,6 +147,10 @@ function getSidebarHTML(activePage) {
         <span class="nav-icon">🏆</span>
         <span>Leaderboards</span>
       </a>
+      <a class="nav-item ${activePage === 'screenshots' ? 'active' : ''}" href="/screenshots" data-page="screenshots">
+        <span class="nav-icon">📸</span>
+        <span>Screenshots</span>
+      </a>
     </div>
 
     <div class="nav-section">
